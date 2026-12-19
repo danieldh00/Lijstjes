@@ -17,12 +17,24 @@ const listOrderRoutes = require('./routes/listOrder');
 const mealieRoutes = require('./routes/mealie');
 const itemStoreMemoryRoutes = require('./routes/itemStoreMemory');
 const itemHistoryRoutes = require('./routes/itemHistory');
+const { createIntegrationRouter } = require('./routes/integration');
+const { loadAddonOptions } = require('./loadAddonOptions');
 const { startWatcher } = require('./watcher');
 const { getRecentActorDeviceIds } = require('./recentActors');
 
 const app = express();
 const PORT = process.env.PORT || 3100;
 const FRONTEND_DIR = path.join(__dirname, '..', '..', 'frontend');
+
+// Integratie-API (zie routes/integration.js): eigen token-auth, eigen rate
+// limiter, eigen body-parser en foutafhandeling, los van cookie-sessies en
+// ingress. Daarom vóór de algemene middleware hieronder gemount. Het token
+// komt uit de add-on-optie integration_token (buiten de add-on om: env var
+// INTEGRATION_TOKEN); leeg betekent dat de integratie uit staat (404).
+// Supervisor herstart de add-on na het opslaan van de opties, dus eenmalig
+// inlezen bij het opstarten volstaat.
+const integrationToken = loadAddonOptions().integration_token || process.env.INTEGRATION_TOKEN || '';
+app.use('/api/integration', createIntegrationRouter({ token: integrationToken }));
 
 // Geen 'trust proxy': niets in deze app leunt op req.ip/req.secure, en
 // blind X-Forwarded-*-headers vertrouwen zou een aanvaller net zo makkelijk
