@@ -1,5 +1,13 @@
 # Changelog
 
+## Volgende versie
+
+- **Verwijderd: de Mealie-functie** ("Maaltijden" per lijstje, weekmenu en
+  receptzoeker, `/api/mealie/*`). De instelling "Maaltijden" verdwijnt uit
+  het ⚙-menu van een lijstje; een eerder opgeslagen waarde wordt genegeerd.
+  De integratie-API (`/api/integration/v1`) blijft ingrediënten in dezelfde
+  notatie op de lijst zetten.
+
 ## 0.14.0
 
 - **Nieuw: integratie-API voor andere toepassingen.** Een eigen toepassing

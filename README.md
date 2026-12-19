@@ -33,12 +33,7 @@ apart account-systeem.
   opslag van de add-on. De app **onthoudt welke winkel bij welke itemnaam
   hoort**, dus die hoef je maar één keer te kiezen — ook nadat het oude item
   allang afgevinkt en opgeruimd is.
-- **Maaltijden uit Mealie**: je Mealie-weekmenu en een zoekveld over al je
-  recepten, boven aan een lijstje. Eén tik zet alle ingrediënten erop, als
-  "Gehakt (500 g)" en "Uien (2 stuks)". Loopt via Home Assistant's eigen
-  Mealie-integratie, dus de app kent zelf geen Mealie-adres of token; die
-  integratie moet wel één keer in HA toegevoegd zijn (zie `lijstjes/DOCS.md`).
-- **Per lijstje in-/uitschakelbaar**: Sjablonen, Winkels en Maaltijden staan
+- **Per lijstje in-/uitschakelbaar**: Sjablonen en Winkels staan
   standaard uit (via het ⚙-icoontje op een lijstje aan te zetten) — niet elk
   lijstje (bv. Klussen) heeft er iets aan. Sjablonen/Winkels al gebruikt
   voordat deze instelling bestond? Dan blijven die gewoon zichtbaar.
@@ -109,7 +104,6 @@ lijstjes/
         todo.js                    add/update/remove/move/get items via de todo.*-services
         lists.js                    Lijst aanmaken/verwijderen/hernoemen via de config-entries-API
         websocket.js                 Korte WebSocket-sessie voor wat de REST-API niet kan (hernoemen)
-        mealie.js                    Mealie-weekmenu/recepten via HA's mealie.*-services + ingrediëntnotatie
         snapshot.js                 Volledige inhoud van alle lijstjes in één keer
       push.js                     VAPID-sleutels + push-abonnementen + meldingen versturen
       watcher.js                   Achtergrondpoller: detecteert wijzigingen vanuit HA, triggert pushmeldingen
@@ -117,7 +111,7 @@ lijstjes/
       templates.js                  Sjablonen (eigen concept, niet in HA): opslaan/lezen in /data
       stores.js                     Winkels per lijst (eigen concept, niet in HA): opslaan/lezen in /data
       itemStoreMemory.js             Onthoudt welke winkel bij welke itemnaam hoort (eigen concept, niet in HA)
-      listSettings.js               Sjablonen/Winkels/Maaltijden aan/uit per lijst, met auto-detect als default
+      listSettings.js               Sjablonen/Winkels aan/uit per lijst, met auto-detect als default
       listOrder.js                   Volgorde van lijstjes op het overzicht (eigen concept, niet in HA)
       routes/
         auth.js                     Pairing-status, koppelen/ontkoppelen met een Long-Lived Access Token
@@ -129,7 +123,6 @@ lijstjes/
         itemStoreMemory.js               Winkel per itemnaam opvragen/onthouden
         listSettings.js                 Sjablonen/Winkels aan/uit per lijst opvragen/opslaan
         listOrder.js                     Volgorde van lijstjes opvragen/opslaan
-        mealie.js                         Weekmenu, receptzoeken en ingrediënten van een recept
     test/                          Geautomatiseerde tests (node --test)
   frontend/
     index.html, css/               Opmaak

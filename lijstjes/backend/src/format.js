@@ -1,7 +1,6 @@
 // Gedeelde notatie van hoeveelheden en productnamen op een lijstje. Gebruikt
-// door de Mealie-functie (ha/mealie.js) én de integratie-API
-// (routes/integration.js), zodat een ingrediënt er via beide routes precies
-// hetzelfde uitziet: "Ui (2 stuks)", "Varkensschouder (2,4 kg)".
+// door de integratie-API (routes/integration.js), zodat een ingrediënt er
+// altijd hetzelfde uitziet: "Ui (2 stuks)", "Varkensschouder (2,4 kg)".
 
 // Op een boodschappenlijst wil je "2" zien en niet "2.0", en "1/2" leest
 // prettiger dan "0.5". Overige decimalen met een komma, zoals in het
