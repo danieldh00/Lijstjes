@@ -13,6 +13,8 @@
   "Integratie-API").
 - Hoeveelheden met decimalen staan voortaan met een komma op de lijst
   ("2,37 g" in plaats van "2.37 g"), ook bij ingrediënten uit Mealie.
+- Beveiligingsupdates van afhankelijkheden (body-parser, proxy-addr, qs,
+  ws) na nieuwe advisories.
 
 ## 0.13.4
 
