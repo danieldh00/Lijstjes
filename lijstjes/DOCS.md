@@ -204,6 +204,57 @@ het ingress-paneel). Je browser vraagt daarna eenmalig om toestemming.
 - Zet je browser-meldingen voor deze site later uit, dan stopt de app
   vanzelf met pushen naar dat toestel (de browser meldt dat aan de add-on).
 
+## Integratie-API (voor andere toepassingen)
+
+Een andere toepassing van jezelf (bijvoorbeeld een receptenbibliotheek met
+een knop "Naar lijstje") kan via een kleine API items op een lijstje zetten.
+De add-on past daarbij dezelfde notatie toe als de Mealie-functie
+("Varkensschouder (2,4 kg)"), zet de onthouden winkel erbij en voegt een
+product dat al open op de lijst staat niet nogmaals toe. Standaard staat de
+API **uit**.
+
+**Aanzetten**
+
+1. Maak een lang, willekeurig token aan, bijvoorbeeld met
+   `openssl rand -hex 32`.
+2. Home Assistant → **Instellingen → Add-ons → Lijstjes → Configuratie** →
+   vul het bij **integration_token** in en sla op. De add-on herstart.
+3. Geef hetzelfde token aan de andere toepassing. Die stuurt het mee als
+   header `Authorization: Bearer <token>`.
+
+Leeg je het veld weer, dan staat de API uit (alle adressen geven 404). Een
+nieuw token invullen maakt het oude meteen ongeldig.
+
+**Eindpunten** (op poort 3100, bv. `http://<ip-van-home-assistant>:3100`)
+
+- `GET /api/integration/v1/lists` — de to-do-lijsten:
+  `[{ "entity_id": "todo.boodschappen", "name": "Boodschappen", "open_count": 14 }]`
+- `POST /api/integration/v1/items` — items toevoegen:
+
+  ```json
+  {
+    "list": "todo.boodschappen",
+    "source": "Pulled pork",
+    "items": [ { "name": "varkensschouder", "quantity": 2.4, "unit": "kg" }, { "name": "zout" } ]
+  }
+  ```
+
+  Antwoord: `{ "list": …, "added": [...], "reopened": [...], "skipped": [{ "name": …, "existing": … }] }`.
+  Staat het product al open op de lijst, dan komt het in `skipped`; staat het
+  afgevinkt op de lijst, dan wordt het met de nieuwe hoeveelheid teruggezet
+  (`reopened`). Met een header `Idempotency-Key` geeft hetzelfde verzoek
+  binnen 10 minuten hetzelfde antwoord zonder iets dubbel toe te voegen.
+  Fouten: `400` met het foute veld, `401` bij een ontbrekend of verkeerd
+  token, `429` bij meer dan 30 verzoeken per minuut, `502` als Home
+  Assistant niet bereikbaar is (wat al wel was toegevoegd staat dan in
+  `added`).
+
+> **Let op:** wie het token heeft, kan op al je to-do-lijsten schrijven.
+> Poort 3100 hoort alleen op je thuisnetwerk bereikbaar te zijn. Maak je de
+> app via een tunnel of reverse proxy (bv. Cloudflare Tunnel) van buitenaf
+> bereikbaar, dan is ook deze API van buitenaf bereikbaar: blokkeer daar dan
+> het pad `/api/integration/` of laat de API uit staan.
+
 ## Installeren als app op iPhone/iPad
 
 Net als andere PWA's: open de directe URL (poort 3100, niet het

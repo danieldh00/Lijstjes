@@ -55,12 +55,15 @@ lijstjes/backend/src/
   ha/lists.js               lijst aanmaken/verwijderen/hernoemen
   ha/websocket.js           korte WS-sessie (alleen voor hernoemen)
   ha/mealie.js              weekmenu/recepten + ingrediëntnotatie
+  format.js                 gedeelde notatie: formatQuantity ("2,4"), "Naam (hoeveelheid)"
+  itemMeta.js               STORE_PREFIX/parseItemMeta/buildDescription (kopie van app.js) + productKey
   ha/snapshot.js            volledige inhoud in één keer
   watcher.js                WS state_changed (near-instant) + 20s-poll-vangnet → pushmeldingen
   templates.js stores.js itemStoreMemory.js itemHistory.js
     listSettings.js listOrder.js                                  → JSON in /data
   routes/                   auth content sync push templates stores
                             item-stores item-history listSettings listOrder mealie
+                            integration (Bearer-token-API, los van sessies; optie integration_token)
   test/                     node --test (auth/session, rate limiter, ingress-IP, sync-validatie)
 lijstjes/frontend/
   js/app.js                 router + alle views
@@ -160,6 +163,16 @@ lijstjes/frontend/
     naar de nieuwe slug, anders krijgt de gebruiker een 502/host error op
     de publieke URL terwijl de add-on zelf prima draait (zie de host-error
     van 22-09-2026, direct na de branch-repoint hierboven ontdekt).
+
+18. **De winkelnotatie staat twee keer: `frontend/js/app.js` en
+    `backend/src/itemMeta.js`.** De frontend draait offline in de browser en
+    kan de CommonJS-module niet laden. `test/node/integration-api.js` faalt
+    als `STORE_PREFIX` of de regelopbouw uiteenloopt — wijzig ze samen.
+19. **De integratie-API (`/api/integration/*`) gaat mee door de
+    Cloudflare-tunnel** zodra `integration_token` gezet is: de tunnel
+    routeert de hele poort 3100. Achter de tunnel is het bron-IP altijd de
+    cloudflared-container, dus de rate limiter (30/min per IP) is dan één
+    gedeelde emmer.
 
 ## Werkwijze per wijziging
 

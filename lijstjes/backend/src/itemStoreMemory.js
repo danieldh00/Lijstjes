@@ -49,4 +49,12 @@ function rememberItemStore(entityId, itemName, store) {
   writeAll(all);
 }
 
-module.exports = { listItemStores, rememberItemStore };
+// De onthouden winkel voor deze itemnaam op deze lijst, of null.
+function findRememberedStore(entityId, itemName) {
+  const itemKey = normalize(itemName);
+  if (!itemKey) return null;
+  const entry = readAll().find((e) => e.entity_id === entityId && e.itemKey === itemKey);
+  return (entry && entry.store) || null;
+}
+
+module.exports = { listItemStores, rememberItemStore, findRememberedStore };
