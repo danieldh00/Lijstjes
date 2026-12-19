@@ -6,7 +6,7 @@ const { listStores } = require('./stores');
 
 const SETTINGS_FILE = path.join(DATA_DIR, 'list-settings.json');
 
-// Welke lijstjes "Sjablonen", "Winkels" en "Maaltijden" laten zien -- niet elk
+// Welke lijstjes "Sjablonen" en "Winkels" laten zien -- niet elk
 // lijstje (bv. Klussen) heeft daar iets aan, dus dit staat per lijst aan/uit.
 
 function readAll() {
@@ -30,15 +30,11 @@ function resolve(entityId, explicit) {
     return {
       templatesEnabled: !!explicit.templatesEnabled,
       storesEnabled: !!explicit.storesEnabled,
-      mealsEnabled: !!explicit.mealsEnabled,
     };
   }
   return {
     templatesEnabled: listTemplates(entityId).length > 0,
     storesEnabled: listStores(entityId).length > 0,
-    // Maaltijden is nieuw en heeft geen bestaande gegevens om op terug te
-    // vallen, dus die staat standaard uit tot je 'm zelf aanzet.
-    mealsEnabled: false,
   };
 }
 
@@ -61,12 +57,11 @@ function getAllSettings() {
   return result;
 }
 
-function setSettings(entityId, { templatesEnabled, storesEnabled, mealsEnabled }) {
+function setSettings(entityId, { templatesEnabled, storesEnabled }) {
   const all = readAll();
   all[entityId] = {
     templatesEnabled: !!templatesEnabled,
     storesEnabled: !!storesEnabled,
-    mealsEnabled: !!mealsEnabled,
   };
   writeAll(all);
   return all[entityId];

@@ -414,7 +414,7 @@ function renderListDetail(entityId) {
 
   bindItemNameSuggestions(entityId, nameInput, storeSelect);
 
-  if (settings.templatesEnabled || settings.mealsEnabled) renderQuickAdd(entityId, settings);
+  if (settings.templatesEnabled) renderQuickAdd(entityId, settings);
 
   const open = items.filter((i) => i.status !== 'completed');
   const done = items.filter((i) => i.status === 'completed');
@@ -663,22 +663,6 @@ function bindItemNameSuggestions(entityId, nameInput, storeSelect) {
   nameInput.addEventListener('blur', () => setTimeout(close, 100));
 }
 
-// ---------- Maaltijden uit Mealie ----------
-//
-// Haalt het weekmenu en recepten live op via Home Assistant's
-// Mealie-integratie, dus dit deel werkt alleen met verbinding. Dat is precies
-// het moment waarop je het gebruikt: thuis je lijst samenstellen. De items die
-// eruit komen gaan daarna via de gewone wachtrij en zijn dus in de winkel ook
-// zonder bereik gewoon beschikbaar.
-//
-// De opgehaalde maaltijden worden per lijst onthouden zolang de pagina open
-// staat, zodat een her-render (achtergrondsync) ze niet telkens opnieuw
-// ophaalt en de sectie niet loopt te knipperen.
-const mealCache = new Map();
-
-// Sjablonen en maaltijden doen hetzelfde: met één tik een setje items op de
-// lijst zetten. Ze staan daarom in één "Snel toevoegen"-rij, sjablonen eerst
-// en de maaltijden daarachter -- niet als twee aparte blokken boven elkaar.
 function renderQuickAdd(entityId, settings) {
   appEl.appendChild(el(`<div class="section-title">Snel toevoegen</div>`));
   const row = el(`<div class="template-chips" id="quick-add-chips"></div>`);
@@ -686,150 +670,11 @@ function renderQuickAdd(entityId, settings) {
 
   if (settings.templatesEnabled) {
     renderTemplateChips(entityId, row);
-    // Sluit de rij af; maaltijden schuiven hier vóór, zodat de volgorde
-    // sjablonen -> maaltijden -> knop blijft, ook al komen de maaltijden pas
-    // binnen als het ophalen klaar is.
     const nieuw = el(`<button type="button" class="chip-new" id="new-template-btn">+ Sjabloon</button>`);
     row.appendChild(nieuw);
     nieuw.addEventListener('click', () => {
       location.hash = `#/list/${encodeURIComponent(entityId)}/new-template`;
     });
-  }
-
-  if (settings.mealsEnabled) renderMeals(entityId);
-}
-
-function renderMeals(entityId) {
-  const extra = el(`<div id="meals-extra"></div>`);
-  appEl.appendChild(extra);
-
-  const cached = mealCache.get(entityId);
-  if (cached) {
-    paintMealChips(entityId, cached);
-    paintMealSearch(entityId);
-    return;
-  }
-
-  extra.appendChild(el(`<div class="meals-hint">Weekmenu ophalen…</div>`));
-  api
-    .mealieMealplan()
-    .then(({ meals }) => {
-      mealCache.set(entityId, meals);
-      paintMealChips(entityId, meals);
-      paintMealSearch(entityId);
-    })
-    .catch((err) => {
-      const live = document.getElementById('meals-extra');
-      if (!live) return;
-      live.innerHTML = '';
-      live.appendChild(el(`<div class="meals-hint">${escapeHtml(err.message)}</div>`));
-    });
-}
-
-// Het ophalen is asynchroon, dus de pagina kan intussen opnieuw getekend zijn;
-// daarom de rij hier opnieuw opzoeken in plaats van een oude verwijzing
-// gebruiken.
-function paintMealChips(entityId, meals) {
-  const row = document.getElementById('quick-add-chips');
-  if (!row) return;
-
-  // Dit kan meer dan eens langskomen: als de pagina opnieuw getekend wordt
-  // terwijl het ophalen nog loopt, start er een tweede ophaalactie en tekenen
-  // ze allebei in dezelfde rij. Daarom eerst de vorige maaltijdknoppen weg,
-  // zodat het resultaat hetzelfde is hoe vaak dit ook draait.
-  row.querySelectorAll('.meal-chip').forEach((chip) => chip.remove());
-
-  const nieuwKnop = document.getElementById('new-template-btn');
-  for (const meal of meals) {
-    const chip = el(`
-      <span class="template-chip meal-chip">
-        <button type="button" class="chip-apply" data-recipe="${escapeHtml(meal.recipe_id)}">
-          ${escapeHtml(mealDayLabel(meal.date))} · ${escapeHtml(meal.name)}
-        </button>
-      </span>
-    `);
-    chip.querySelector('button').addEventListener('click', (e) => addRecipeIngredients(entityId, e.currentTarget));
-    if (nieuwKnop) row.insertBefore(chip, nieuwKnop);
-    else row.appendChild(chip);
-  }
-}
-
-function paintMealSearch(entityId) {
-  const wrap = document.getElementById('meals-extra');
-  if (!wrap) return;
-  wrap.innerHTML = '';
-
-  const zoek = el(`
-    <form class="add-form" id="meal-search-form">
-      <input type="text" id="meal-search" placeholder="Zoek een recept…" />
-      <button class="secondary" type="submit">Zoek</button>
-    </form>
-  `);
-  wrap.appendChild(zoek);
-  const resultaten = el(`<div class="template-chips" id="meal-results"></div>`);
-  wrap.appendChild(resultaten);
-
-  zoek.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const term = document.getElementById('meal-search').value.trim();
-    resultaten.innerHTML = '';
-    resultaten.appendChild(el(`<div class="meals-hint">Zoeken…</div>`));
-    try {
-      const { recipes } = await api.mealieRecipes(term);
-      resultaten.innerHTML = '';
-      if (!recipes.length) {
-        resultaten.appendChild(el(`<div class="meals-hint">Geen recepten gevonden.</div>`));
-        return;
-      }
-      for (const recipe of recipes) {
-        const chip = el(`
-          <span class="template-chip">
-            <button type="button" class="chip-apply" data-recipe="${escapeHtml(recipe.recipe_id)}">${escapeHtml(recipe.name)}</button>
-          </span>
-        `);
-        chip.querySelector('button').addEventListener('click', (ev) => addRecipeIngredients(entityId, ev.currentTarget));
-        resultaten.appendChild(chip);
-      }
-    } catch (err) {
-      resultaten.innerHTML = '';
-      resultaten.appendChild(el(`<div class="meals-hint">${escapeHtml(err.message)}</div>`));
-    }
-  });
-}
-
-function mealDayLabel(isoDate) {
-  const dagen = ['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za'];
-  const datum = new Date(`${isoDate}T12:00:00`);
-  if (Number.isNaN(datum.getTime())) return isoDate;
-  const vandaag = new Date();
-  vandaag.setHours(12, 0, 0, 0);
-  const verschil = Math.round((datum - vandaag) / 86400000);
-  if (verschil === 0) return 'vandaag';
-  if (verschil === 1) return 'morgen';
-  return `${dagen[datum.getDay()]} ${datum.getDate()}`;
-}
-
-async function addRecipeIngredients(entityId, btn) {
-  const origineel = btn.textContent;
-  btn.disabled = true;
-  btn.textContent = 'Ophalen…';
-  try {
-    const { ingredients } = await api.mealieIngredients(btn.dataset.recipe);
-    if (!ingredients.length) {
-      alert('Dit recept heeft geen ingrediënten in Mealie staan.');
-      return;
-    }
-    sync.mutateAndSync(() => {
-      for (const summary of ingredients) {
-        sync.bumpItemHistory(entityId, summary);
-        storage.addItemLocal(entityId, { summary });
-      }
-    });
-  } catch (err) {
-    alert(`Kon de ingrediënten niet ophalen: ${err.message}`);
-  } finally {
-    btn.disabled = false;
-    btn.textContent = origineel;
   }
 }
 
@@ -847,8 +692,6 @@ function renderTemplateChips(entityId, row) {
     `);
     row.appendChild(chip);
   }
-  // Maaltijdknoppen delen dezelfde opmaakklasse, dus hier expliciet alleen de
-  // sjabloonknoppen (die een data-id hebben) aanhaken.
   row.querySelectorAll('.chip-apply[data-id]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const tpl = templates.find((t) => t.id === btn.dataset.id);
@@ -978,10 +821,6 @@ function renderListSettings(entityId) {
         <input type="checkbox" id="settings-stores" ${settings.storesEnabled ? 'checked' : ''} />
         <span>Winkels — items groeperen op waar je ze moet halen</span>
       </label>
-      <label class="toggle-row">
-        <input type="checkbox" id="settings-meals" ${settings.mealsEnabled ? 'checked' : ''} />
-        <span>Maaltijden — je Mealie-weekmenu en recepten, om de ingrediënten in één tik toe te voegen</span>
-      </label>
       <div class="row">
         <button class="primary" type="submit">Opslaan</button>
       </div>
@@ -993,13 +832,12 @@ function renderListSettings(entityId) {
     e.preventDefault();
     const templatesEnabled = document.getElementById('settings-templates').checked;
     const storesEnabled = document.getElementById('settings-stores').checked;
-    const mealsEnabled = document.getElementById('settings-meals').checked;
     const naam = document.getElementById('settings-name').value.trim();
     const submitBtn = form.querySelector('button[type="submit"]');
     submitBtn.disabled = true;
     submitBtn.textContent = 'Bezig…';
     try {
-      const saved = await api.setListSettings({ entity_id: entityId, templatesEnabled, storesEnabled, mealsEnabled });
+      const saved = await api.setListSettings({ entity_id: entityId, templatesEnabled, storesEnabled });
       storage.setListSettingsCache(entityId, saved);
       // De naam loopt wél via de gewone wachtrij, zodat hernoemen net als elke
       // andere wijziging offline gewoon werkt en later vanzelf doorkomt.
