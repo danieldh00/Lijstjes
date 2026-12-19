@@ -21,6 +21,7 @@ een ander pad naar Chromium: `CHROMIUM_PATH=/pad/naar/chromium node test/run.js`
 | Test | Bewaakt |
 |---|---|
 | `node/ingredient-format` | Mealie-ingrediënt → "Ui (2 stuks)"; breuken, meervoud, afkortingen, vrije tekst, lege regels |
+| `node/integration-api` | Integratie-API: token/404/401/429, validatie (400 + veld), notatie "Naam (2,4 kg)", winkel uit geheugen, dubbel/heropenen, idempotentie, 502 bij HA-fout; STORE_PREFIX gelijk aan de frontend |
 | `node/mealie-backend` | `mealie.*`-serviceaanroepen, uitpakken van `service_response`, maaltijd zonder recept eruit, config entry gecachet |
 | `node/watcher-notifications` | Eén melding per lijst: meteen bij de eerste wijziging, daarna pas de eindstand |
 | `browser/render` | Achtergrondsync hertekent niet zonder wijziging; scrollpositie, focus en ingetypte tekst blijven |

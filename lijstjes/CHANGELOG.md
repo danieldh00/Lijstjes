@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.14.0
+
+- **Nieuw: integratie-API voor andere toepassingen.** Een eigen toepassing
+  (bijvoorbeeld een receptenbibliotheek met een knop "Naar lijstje") kan nu
+  ingrediënten op een lijstje zetten via `POST /api/integration/v1/items`.
+  De add-on zet ze in dezelfde notatie als de Mealie-functie
+  ("Varkensschouder (2,4 kg)"), vult de onthouden winkel in, voegt een
+  product dat al open op de lijst staat niet dubbel toe en zet een afgevinkt
+  product terug met de nieuwe hoeveelheid. Staat standaard uit: aanzetten
+  met de nieuwe add-on-optie `integration_token` (zie DOCS.md, sectie
+  "Integratie-API").
+- Hoeveelheden met decimalen staan voortaan met een komma op de lijst
+  ("2,37 g" in plaats van "2.37 g"), ook bij ingrediënten uit Mealie.
+
 ## 0.13.4
 
 - **Voorspellende suggesties werken nu ook voor huisgenoten.** Wat je in een

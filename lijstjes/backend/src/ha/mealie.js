@@ -1,4 +1,5 @@
 const { haFetch } = require('./client');
+const { formatQuantity, formatListItem } = require('../format');
 
 // Koppeling met Mealie loopt volledig via Home Assistant's eigen
 // Mealie-integratie: die kent de Mealie-server en het API-token al, dus de
@@ -83,22 +84,8 @@ async function searchRecipes(term, limit = 20) {
   }));
 }
 
-// Mealie geeft een hoeveelheid als getal terug (2.0, 0.5). Op een
-// boodschappenlijst wil je "2" zien en niet "2.0", en "1/2" leest prettiger
-// dan "0.5".
-const BREUKEN = { 0.25: '1/4', 0.5: '1/2', 0.75: '3/4', 0.33: '1/3', 0.67: '2/3' };
-
-function formatQuantity(quantity) {
-  if (!quantity) return '';
-  if (Number.isInteger(quantity)) return String(quantity);
-  const afgerond = Math.round(quantity * 100) / 100;
-  if (BREUKEN[afgerond]) return BREUKEN[afgerond];
-  const heel = Math.floor(afgerond);
-  const rest = Math.round((afgerond - heel) * 100) / 100;
-  if (heel > 0 && BREUKEN[rest]) return `${heel} ${BREUKEN[rest]}`;
-  return String(afgerond);
-}
-
+// Mealie geeft een hoeveelheid als getal terug (2.0, 0.5); formatQuantity
+// (format.js) maakt daar "2" en "1/2" van -- gedeeld met de integratie-API.
 function formatUnit(unit, quantity) {
   if (!unit) return '';
   const meervoud = quantity > 1;
@@ -106,10 +93,6 @@ function formatUnit(unit, quantity) {
     return (meervoud && unit.plural_abbreviation) || unit.abbreviation;
   }
   return (meervoud && unit.plural_name) || unit.name || '';
-}
-
-function capitalize(text) {
-  return text ? text.charAt(0).toUpperCase() + text.slice(1) : text;
 }
 
 // Het product vooraan, de hoeveelheid tussen haakjes erachter: "Ui (2 stuks)".
@@ -134,7 +117,7 @@ function formatIngredient(ingredient) {
         .join(' ')
     : '';
 
-  return capitalize(product.trim()) + (hoeveelheid ? ` (${hoeveelheid})` : '');
+  return formatListItem(product, hoeveelheid);
 }
 
 async function getRecipeIngredients(recipeId) {
