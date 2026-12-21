@@ -55,6 +55,7 @@ lijstjes/backend/src/
   ha/websocket.js           korte WS-sessie (alleen voor hernoemen)
   format.js                 gedeelde notatie: formatQuantity ("2,4"), "Naam (hoeveelheid)"
   itemMeta.js               STORE_PREFIX/parseItemMeta/buildDescription (kopie van app.js) + productKey
+  storeMatch.js             winkelkeuze integratie-API: geheugen (versoepeld) → slager/Nettorama (DEFAULT_STORES)
   ha/snapshot.js            volledige inhoud in één keer
   watcher.js                WS state_changed (near-instant) + 20s-poll-vangnet → pushmeldingen
   templates.js stores.js itemStoreMemory.js itemHistory.js
@@ -170,6 +171,14 @@ lijstjes/frontend/
     routeert de hele poort 3100. Achter de tunnel is het bron-IP altijd de
     cloudflared-container, dus de rate limiter (30/min per IP) is dan één
     gedeelde emmer.
+
+20. **Het winkel-geheugen onthoudt de naam zoals getypt of bewerkt**, mét
+    hoeveelheid: "wortel 3", "kastanjechampignons (150 g)" (zie
+    `rememberItemStore` in app.js bij toevoegen én bewerken). Exact
+    vergelijken met een receptnaam mist daardoor bijna altijd; de
+    integratie-API gebruikt daarom `chooseStore` (storeMatch.js), niet een
+    exacte lookup. De standaardwinkels (`DEFAULT_STORES`) worden alleen
+    toegepast als die winkel op de lijst bestaat.
 
 ## Werkwijze per wijziging
 

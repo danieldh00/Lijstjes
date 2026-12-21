@@ -2,6 +2,16 @@
 
 ## Volgende versie
 
+- **Integratie-API zet nu ook de winkel bij recepten-items.** Ingrediënten
+  uit een recept kregen zelden hun winkel, omdat de receptnaam bijna nooit
+  precies gelijk was aan de naam die Lijstjes onthouden had ("Kastanje-
+  champignons" tegenover "Champignons (250 g)", "Verse tijm" tegenover
+  "Tijm"). De add-on vergelijkt nu zonder hoeveelheid en bijvoeglijke
+  woorden, enkelvoud gelijk aan meervoud, en op het hoofdwoord van een
+  samenstelling; bij twijfel tussen twee winkels geen winkel. Zonder
+  onthouden winkel gaat vlees naar de **Slager** en de rest naar
+  **Nettorama** (als die winkels op de lijst bestaan). Het antwoord noemt
+  de gekozen winkel per item in een nieuw veld `stores`.
 - **Verwijderd: de Mealie-functie** ("Maaltijden" per lijstje, weekmenu en
   receptzoeker, `/api/mealie/*`). De instelling "Maaltijden" verdwijnt uit
   het ⚙-menu van een lijstje; een eerder opgeslagen waarde wordt genegeerd.

@@ -218,7 +218,9 @@ nieuw token invullen maakt het oude meteen ongeldig.
   }
   ```
 
-  Antwoord: `{ "list": …, "added": [...], "reopened": [...], "skipped": [{ "name": …, "existing": … }] }`.
+  Antwoord: `{ "list": …, "added": [...], "reopened": [...], "skipped": [{ "name": …, "existing": … }], "stores": { "<item>": "<winkel>" } }`.
+  `stores` noemt per toegevoegd of heropend item de winkel die erbij is
+  gezet (items zonder winkel staan er niet in).
   Staat het product al open op de lijst, dan komt het in `skipped`; staat het
   afgevinkt op de lijst, dan wordt het met de nieuwe hoeveelheid teruggezet
   (`reopened`). Met een header `Idempotency-Key` geeft hetzelfde verzoek
@@ -227,6 +229,26 @@ nieuw token invullen maakt het oude meteen ongeldig.
   token, `429` bij meer dan 30 verzoeken per minuut, `502` als Home
   Assistant niet bereikbaar is (wat al wel was toegevoegd staat dan in
   `added`).
+
+**Welke winkel krijgt een item?** De afzender kent geen winkels; de add-on
+kiest er zelf een, in deze volgorde:
+
+1. De winkel die je in Lijstjes eerder bij dat product koos (het
+   winkel-geheugen van die lijst). Die wint altijd. De naam hoeft niet exact
+   gelijk te zijn: hoeveelheden ("Wortel 3", "Champignons (250 g)") en
+   bijvoeglijke woorden ("verse", "stevige droge", "koude") tellen niet mee,
+   enkelvoud en meervoud zijn gelijk, en een samenstelling telt als het
+   hoofdwoord ("Kastanjechampignons" vindt "Champignons", "Stevige droge
+   rode wijn" vindt "Rode wijn", maar "Rode wijnazijn" niet). Wijzen de
+   gevonden producten naar verschillende winkels, dan krijgt het item geen
+   winkel.
+2. Geen onthouden winkel en het is vlees, gevogelte of vleeswaren (rund,
+   varken, kip, spek, worst, gehakt, …): de **Slager**.
+3. Al het andere: **Nettorama**.
+
+Stap 2 en 3 werken alleen als die winkel op die lijst bestaat (hoofdletters
+maken niet uit); anders blijft de omschrijving leeg. Een heropend item houdt
+de winkel die het al had.
 
 > **Let op:** wie het token heeft, kan op al je to-do-lijsten schrijven.
 > Poort 3100 hoort alleen op je thuisnetwerk bereikbaar te zijn. Maak je de
