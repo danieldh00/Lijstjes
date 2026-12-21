@@ -20,6 +20,7 @@ een ander pad naar Chromium: `CHROMIUM_PATH=/pad/naar/chromium node test/run.js`
 
 | Test | Bewaakt |
 |---|---|
+| `node/store-match` | Winkelkeuze integratie-API: geheugen wint, voorvoegsels, enkelvoud/meervoud, hoofdwoord, dubbelzinnig, vlees naar slager, rest naar Nettorama, winkel bestaat niet |
 | `node/integration-api` | Integratie-API: token/404/401/429, validatie (400 + veld), notatie "Naam (2,4 kg)", winkel uit geheugen, dubbel/heropenen, idempotentie, 502 bij HA-fout; STORE_PREFIX gelijk aan de frontend |
 | `node/watcher-notifications` | Eén melding per lijst: meteen bij de eerste wijziging, daarna pas de eindstand |
 | `browser/render` | Achtergrondsync hertekent niet zonder wijziging; scrollpositie, focus en ingetypte tekst blijven |

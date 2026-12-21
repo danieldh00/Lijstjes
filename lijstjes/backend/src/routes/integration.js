@@ -5,6 +5,7 @@ const { createRateLimiter } = require('../rateLimit');
 const { remoteIp } = require('../middleware');
 const { formatQuantity, formatListItem } = require('../format');
 const { buildDescription, parseItemMeta, productKey } = require('../itemMeta');
+const { chooseStore } = require('../storeMatch');
 
 // Integratie-API voor andere toepassingen van de gebruiker (bv. de
 // receptenbibliotheek met de knop "Naar lijstje"). Staat volledig los van de
@@ -105,7 +106,11 @@ function formatItem({ name, quantity, unit }) {
 function createIntegrationRouter({
   token,
   todo = require('../ha/todo'),
-  findStore = require('../itemStoreMemory').findRememberedStore,
+  // Winkel-geheugen en winkellijst van één lijst, voor chooseStore (storeMatch.js).
+  loadStoreContext = (list) => ({
+    memory: require('../itemStoreMemory').listItemStores(list),
+    storeNames: require('../stores').listStores(list).map((s) => s.name),
+  }),
   rateLimit = { windowMs: 60 * 1000, max: 30 },
   log = console,
 } = {}) {
@@ -166,11 +171,13 @@ function createIntegrationRouter({
       lists = await todo.listTodoLists();
     } catch (err) {
       log.error(`Integratie-API: lijsten ophalen mislukt: ${err.message}`);
-      return { status: 502, body: { error: 'ha_error', list, added: [], reopened: [], skipped: [] } };
+      return { status: 502, body: { error: 'ha_error', list, added: [], reopened: [], skipped: [], stores: {} } };
     }
     if (!lists.some((l) => l.entity_id === list)) throw new ValidationError('list');
 
-    const result = { list, added: [], reopened: [], skipped: [] };
+    // stores: per toegevoegd of heropend item de winkel die erbij staat
+    // (alleen items mét winkel). Extra veld; de overige velden zijn ongewijzigd.
+    const result = { list, added: [], reopened: [], skipped: [], stores: {} };
 
     let existing;
     try {
@@ -179,6 +186,9 @@ function createIntegrationRouter({
       log.error(`Integratie-API: items van ${list} ophalen mislukt: ${err.message}`);
       return { status: 502, body: { error: 'ha_error', ...result } };
     }
+
+    const storeContext = loadStoreContext(list);
+    const pickStore = (name) => chooseStore(name, storeContext).store;
 
     const open = new Map();
     const completed = new Map();
@@ -203,18 +213,22 @@ function createIntegrationRouter({
         const old = completed.get(key);
         if (old) {
           const changes = { summary: text, status: 'needs_action' };
+          // Een heropend item houdt zijn winkel; alleen zonder winkel kiezen we er een.
           const meta = parseItemMeta(old.description);
-          if (!meta.store) {
-            const store = findStore(list, key);
+          let store = meta.store;
+          if (!store) {
+            store = pickStore(item.name);
             if (store) changes.description = buildDescription(store, meta.note);
           }
           await todo.updateItem(list, old.uid, changes);
           completed.delete(key);
           result.reopened.push(text);
+          if (store) result.stores[text] = store;
         } else {
-          const store = findStore(list, key);
+          const store = pickStore(item.name);
           await todo.addItem(list, { summary: text, description: store ? buildDescription(store, '') : undefined });
           result.added.push(text);
+          if (store) result.stores[text] = store;
         }
         open.set(key, { summary: text });
       } catch (err) {
