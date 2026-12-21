@@ -55,10 +55,11 @@ lijstjes/backend/src/
   ha/websocket.js           korte WS-sessie (alleen voor hernoemen)
   format.js                 gedeelde notatie: formatQuantity ("2,4"), "Naam (hoeveelheid)"
   itemMeta.js               STORE_PREFIX/parseItemMeta/buildDescription (kopie van app.js) + productKey
-  storeMatch.js             winkelkeuze integratie-API: geheugen (versoepeld) → slager/Nettorama (DEFAULT_STORES)
+  productMatch.js           matcher (naam → alias → kernwoord) + standaardwinkels (DEFAULT_STORES: Saleh/Slager/Nettorama)
   ha/snapshot.js            volledige inhoud in één keer
   watcher.js                WS state_changed (near-instant) + 20s-poll-vangnet → pushmeldingen
-  templates.js stores.js itemStoreMemory.js itemHistory.js
+  itemStoreMemory.js        productcatalogus (id, name, aliases, store, pack); app ziet oud formaat
+  templates.js stores.js itemHistory.js
     listSettings.js listOrder.js                                  → JSON in /data
   routes/                   auth content sync push templates stores
                             item-stores item-history listSettings listOrder
@@ -176,9 +177,17 @@ lijstjes/frontend/
     hoeveelheid: "wortel 3", "kastanjechampignons (150 g)" (zie
     `rememberItemStore` in app.js bij toevoegen én bewerken). Exact
     vergelijken met een receptnaam mist daardoor bijna altijd; de
-    integratie-API gebruikt daarom `chooseStore` (storeMatch.js), niet een
-    exacte lookup. De standaardwinkels (`DEFAULT_STORES`) worden alleen
-    toegepast als die winkel op de lijst bestaat.
+    integratie-API gebruikt daarom de catalogus (`itemStoreMemory.js`, vaste
+    naam zonder hoeveelheid + aliassen) en `matchProduct` (productMatch.js),
+    niet een exacte lookup. De standaardwinkels (`DEFAULT_STORES`) worden
+    alleen toegepast als die winkel op de lijst bestaat.
+21. **`item-store-memory.json` is de productcatalogus.** Oude regels
+    (`entity_id`/`itemKey`/`store`) worden bij het lezen omgezet (id, name,
+    aliases, pack) en getypte varianten samengevoegd; dat bestand wordt dan
+    herschreven. `listItemStores()` geeft de app nog het oude formaat (één
+    regel per naam én alias) — houd dat zo, de frontend matcht exact op
+    `itemKey`. Het dashboard matcht met dezelfde regels als
+    `matchProduct`; wijzig je die, meld het daar.
 
 ## Werkwijze per wijziging
 
