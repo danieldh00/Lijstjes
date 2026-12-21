@@ -88,6 +88,9 @@ async function call(base, method, p, { body, token = TOKEN, headers = {}, raw } 
   return { status: res.status, json, headers: res.headers };
 }
 
+// Antwoord zonder het veld matches (dat heeft eigen tests in product-catalog.js).
+const zonderMatches = ({ matches, ...rest }) => rest;
+
 let fouten = 0;
 function check(omschrijving, fn) {
   try {
@@ -225,7 +228,7 @@ function check(omschrijving, fn) {
     rememberItemStore('todo.boodschappen', 'Varkensschouder', 'Slager');
     rememberItemStore('todo.boodschappen', 'peper', 'Lidl');
     rememberItemStore('todo.andere', 'knoflook', 'Jumbo');
-    // Geen winkels op deze lijst: dus ook geen standaardwinkel (zie store-match.js).
+    // Geen winkels op deze lijst: dus ook geen standaardwinkel (zie product-catalog.js).
 
     const { server, base } = await startApp({ token: TOKEN, todo: ha.todo });
     const r = await call(base, 'POST', '/v1/items', {
@@ -245,7 +248,7 @@ function check(omschrijving, fn) {
     });
     check('200 met het afgesproken antwoord', () => {
       assert.strictEqual(r.status, 200);
-      assert.deepStrictEqual(r.json, {
+      assert.deepStrictEqual(zonderMatches(r.json), {
         list: 'todo.boodschappen',
         added: ['Varkensschouder (2,4 kg)', 'Knoflook (1/2 el)'],
         reopened: ['Ui (2 stuks)', 'Peper (1 tl)'],
@@ -360,7 +363,7 @@ function check(omschrijving, fn) {
     ]);
     const c = await call(base, 'POST', '/v1/items', { body, headers: k });
     check('zelfde sleutel (ook gelijktijdig): zelfde antwoord', () => {
-      assert.deepStrictEqual(a.json, { list: 'todo.boodschappen', added: ['Melk (1 l)'], reopened: [], skipped: [], stores: {} });
+      assert.deepStrictEqual(zonderMatches(a.json), { list: 'todo.boodschappen', added: ['Melk (1 l)'], reopened: [], skipped: [], stores: {} });
       assert.deepStrictEqual(b.json, a.json);
       assert.deepStrictEqual(c.json, a.json);
     });
@@ -384,7 +387,7 @@ function check(omschrijving, fn) {
     const r = await call(base, 'POST', '/v1/items', { body, headers: { 'Idempotency-Key': 'taart' } });
     check('fout bij één item: 502 ha_error, eerdere items in added', () => {
       assert.strictEqual(r.status, 502);
-      assert.deepStrictEqual(r.json, { error: 'ha_error', list: 'todo.boodschappen', added: ['Eieren (6 stuks)'], reopened: [], skipped: [], stores: {} });
+      assert.deepStrictEqual(zonderMatches(r.json), { error: 'ha_error', list: 'todo.boodschappen', added: ['Eieren (6 stuks)'], reopened: [], skipped: [], stores: {} });
     });
     check('stopt na de fout (suiker niet geprobeerd)', () => assert.ok(!ha.calls.includes('add:Suiker')));
     ha.failOn = null;

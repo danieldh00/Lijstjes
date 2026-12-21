@@ -218,9 +218,11 @@ nieuw token invullen maakt het oude meteen ongeldig.
   }
   ```
 
-  Antwoord: `{ "list": …, "added": [...], "reopened": [...], "skipped": [{ "name": …, "existing": … }], "stores": { "<item>": "<winkel>" } }`.
+  Per item mag ook `"product_id"` mee (zie hieronder).
+
+  Antwoord: `{ "list": …, "added": [...], "reopened": [...], "skipped": [{ "name": …, "existing": … }], "stores": { "<item>": "<winkel>" }, "matches": { "<item>": { "product_id", "store" } } }`.
   `stores` noemt per toegevoegd of heropend item de winkel die erbij is
-  gezet (items zonder winkel staan er niet in).
+  gezet (items zonder winkel staan er niet in); `matches` ook het product.
   Staat het product al open op de lijst, dan komt het in `skipped`; staat het
   afgevinkt op de lijst, dan wordt het met de nieuwe hoeveelheid teruggezet
   (`reopened`). Met een header `Idempotency-Key` geeft hetzelfde verzoek
@@ -230,25 +232,48 @@ nieuw token invullen maakt het oude meteen ongeldig.
   Assistant niet bereikbaar is (wat al wel was toegevoegd staat dan in
   `added`).
 
-**Welke winkel krijgt een item?** De afzender kent geen winkels; de add-on
-kiest er zelf een, in deze volgorde:
+**Productcatalogus.** Lijstjes houdt per lijst een catalogus van producten
+bij: elke keer dat je in de app een winkel bij een item kiest, komt dat
+product erin (of krijgt het bestaande product de nieuwe winkel). Een product
+heeft een vaste `id`, een vaste `name` zonder hoeveelheid ("Wortel 3" wordt
+"Wortel"), `aliases` (andere namen voor hetzelfde product), een `store` en
+een `pack` (koopeenheid, bv. `{ "quantity": 1, "unit": "fles" }`, of `null`).
+Aliassen groeien vanzelf: typ je in de app een variant van een bestaand
+product ("kwark?" naast "Kwark"), of kiest het dashboard een product voor een
+receptnaam (`product_id`), dan komt die naam er als alias bij.
 
-1. De winkel die je in Lijstjes eerder bij dat product koos (het
-   winkel-geheugen van die lijst). Die wint altijd. De naam hoeft niet exact
-   gelijk te zijn: hoeveelheden ("Wortel 3", "Champignons (250 g)") en
-   bijvoeglijke woorden ("verse", "stevige droge", "koude") tellen niet mee,
-   enkelvoud en meervoud zijn gelijk, en een samenstelling telt als het
-   hoofdwoord ("Kastanjechampignons" vindt "Champignons", "Stevige droge
-   rode wijn" vindt "Rode wijn", maar "Rode wijnazijn" niet). Wijzen de
-   gevonden producten naar verschillende winkels, dan krijgt het item geen
-   winkel.
-2. Geen onthouden winkel en het is vlees, gevogelte of vleeswaren (rund,
-   varken, kip, spek, worst, gehakt, …): de **Slager**.
-3. Al het andere: **Nettorama**.
+- `GET /api/integration/v1/products` (optioneel `?list=todo.boodschappen`):
 
-Stap 2 en 3 werken alleen als die winkel op die lijst bestaat (hoofdletters
-maken niet uit); anders blijft de omschrijving leeg. Een heropend item houdt
-de winkel die het al had.
+  ```json
+  { "version": "3f9c0a1b2d4e5f60",
+    "products": [ { "id": "…", "name": "Kastanjechampignons", "aliases": ["Paddenstoelen"],
+                    "store": "Nettorama", "pack": null, "list": "todo.boodschappen" } ] }
+  ```
+
+  Maximaal 5000 producten (anders ook `"truncated": true`). De `version`
+  staat ook in de `ETag`-header; stuur die mee als `If-None-Match` en je
+  krijgt `304` zolang er niets veranderd is.
+
+**Welk product en welke winkel krijgt een item?**
+
+- Met `product_id`: de vaste naam en de winkel van dat product. Een
+  onbekend `product_id` geeft `400`.
+- Zonder: de add-on zoekt de naam op in de catalogus van die lijst. Bij het
+  vergelijken tellen hoofdletters, accenten, hoeveelheden en bijvoeglijke
+  woorden ("verse", "stevige droge", "koude", "fijne") niet mee, en
+  enkelvoud is gelijk aan meervoud. Volgorde: exacte naam, exacte alias, en
+  dan het kernwoord ("Kastanjechampignons" vindt "Champignons"; "Rode
+  wijnazijn" vindt "Rode wijn" niet). Vindt een stap meer dan één product,
+  dan is er geen match.
+- De winkel van een gevonden product wint altijd. Geen product (of een
+  product zonder winkel): kip en ander gevogelte naar **Saleh**, ander
+  vlees en vleeswaren naar de **Slager**, al het andere naar **Nettorama**.
+  Dat werkt alleen als die winkel op die lijst bestaat (hoofdletters maken
+  niet uit); anders blijft de omschrijving leeg.
+- Een heropend item houdt de winkel die het al had.
+
+Het antwoord van `POST /items` heeft per toegevoegd of heropend item ook
+`matches: { "<tekst op lijst>": { "product_id": "…" | null, "store": "…" | null } }`.
 
 > **Let op:** wie het token heeft, kan op al je to-do-lijsten schrijven.
 > Poort 3100 hoort alleen op je thuisnetwerk bereikbaar te zijn. Maak je de

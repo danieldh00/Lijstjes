@@ -5,7 +5,7 @@ const { createRateLimiter } = require('../rateLimit');
 const { remoteIp } = require('../middleware');
 const { formatQuantity, formatListItem } = require('../format');
 const { buildDescription, parseItemMeta, productKey } = require('../itemMeta');
-const { chooseStore } = require('../storeMatch');
+const { matchProduct, defaultStore } = require('../productMatch');
 
 // Integratie-API voor andere toepassingen van de gebruiker (bv. de
 // receptenbibliotheek met de knop "Naar lijstje"). Staat volledig los van de
@@ -23,6 +23,8 @@ const LIMITS = {
   unit: 20,
   source: 100,
   idempotencyKey: 100,
+  productId: 100,
+  products: 5000,
 };
 const IDEMPOTENCY_TTL_MS = 10 * 60 * 1000;
 
@@ -90,7 +92,15 @@ function validateBody(body) {
       if (!unit) throw new ValidationError(`items[${i}].unit`);
     }
 
-    return { name, quantity, unit };
+    let productId = null;
+    if (raw.product_id !== undefined && raw.product_id !== null) {
+      if (typeof raw.product_id !== 'string' || !raw.product_id.trim() || raw.product_id.length > LIMITS.productId) {
+        throw new ValidationError(`items[${i}].product_id`);
+      }
+      productId = raw.product_id.trim();
+    }
+
+    return { name, quantity, unit, productId };
   });
 
   return { list, source, items };
@@ -106,11 +116,9 @@ function formatItem({ name, quantity, unit }) {
 function createIntegrationRouter({
   token,
   todo = require('../ha/todo'),
-  // Winkel-geheugen en winkellijst van één lijst, voor chooseStore (storeMatch.js).
-  loadStoreContext = (list) => ({
-    memory: require('../itemStoreMemory').listItemStores(list),
-    storeNames: require('../stores').listStores(list).map((s) => s.name),
-  }),
+  // Productcatalogus (itemStoreMemory.js) en de winkels van een lijst (stores.js).
+  catalog = require('../itemStoreMemory'),
+  listStoreNames = (list) => require('../stores').listStores(list).map((s) => s.name),
   rateLimit = { windowMs: 60 * 1000, max: 30 },
   log = console,
 } = {}) {
@@ -154,6 +162,36 @@ function createIntegrationRouter({
     }
   });
 
+  // De productcatalogus, voor het dashboard om vooraf te matchen en de
+  // winkel te tonen. version verandert alleen als de inhoud verandert; als
+  // ETag meegestuurd geeft If-None-Match een goedkope 304.
+  router.get('/v1/products', (req, res) => {
+    let list = null;
+    if (req.query.list !== undefined) {
+      list = typeof req.query.list === 'string' ? req.query.list.trim() : '';
+      if (!/^todo\.[a-z0-9_]+$/.test(list)) return res.status(400).json({ error: 'invalid_request', field: 'list' });
+    }
+    const all = catalog.listProducts(list);
+    const products = all.slice(0, LIMITS.products).map((p) => ({
+      id: p.id,
+      name: p.name,
+      aliases: p.aliases,
+      store: p.store,
+      pack: p.pack,
+      list: p.list,
+    }));
+    const version = crypto.createHash('sha256').update(JSON.stringify(products)).digest('hex').slice(0, 16);
+    const etag = `"${version}"`;
+    res.setHeader('ETag', etag);
+    res.setHeader('Cache-Control', 'no-cache');
+    const ifNoneMatch = String(req.headers['if-none-match'] || '');
+    const tags = ifNoneMatch.split(',').map((t) => t.trim().replace(/^W\//, ''));
+    if (tags.includes(etag) || tags.includes(version) || tags.includes('*')) return res.status(304).end();
+    const body = { version, products };
+    if (all.length > LIMITS.products) body.truncated = true;
+    res.json(body);
+  });
+
   // Idempotency-Key -> { expires, promise }. Alleen geslaagde antwoorden
   // (200) blijven bewaard; na een 502 mag dezelfde sleutel opnieuw proberen
   // (wat al was toegevoegd wordt dan als dubbel overgeslagen).
@@ -171,13 +209,27 @@ function createIntegrationRouter({
       lists = await todo.listTodoLists();
     } catch (err) {
       log.error(`Integratie-API: lijsten ophalen mislukt: ${err.message}`);
-      return { status: 502, body: { error: 'ha_error', list, added: [], reopened: [], skipped: [], stores: {} } };
+      return {
+        status: 502,
+        body: { error: 'ha_error', list, added: [], reopened: [], skipped: [], stores: {}, matches: {} },
+      };
     }
     if (!lists.some((l) => l.entity_id === list)) throw new ValidationError('list');
 
-    // stores: per toegevoegd of heropend item de winkel die erbij staat
-    // (alleen items mét winkel). Extra veld; de overige velden zijn ongewijzigd.
-    const result = { list, added: [], reopened: [], skipped: [], stores: {} };
+    // Een opgegeven product_id moet bestaan; dat staat vast vóór er iets op
+    // de lijst komt.
+    const byId = new Map();
+    items.forEach((item, i) => {
+      if (!item.productId) return;
+      const product = catalog.getProduct(item.productId);
+      if (!product) throw new ValidationError(`items[${i}].product_id`);
+      byId.set(item.productId, product);
+    });
+
+    // Extra velden, de overige zijn ongewijzigd. Per toegevoegd of heropend item:
+    // stores: de winkel die erbij staat (alleen items mét winkel);
+    // matches: { product_id, store } -- het herkende product (of null) en de winkel.
+    const result = { list, added: [], reopened: [], skipped: [], stores: {}, matches: {} };
 
     let existing;
     try {
@@ -187,8 +239,18 @@ function createIntegrationRouter({
       return { status: 502, body: { error: 'ha_error', ...result } };
     }
 
-    const storeContext = loadStoreContext(list);
-    const pickStore = (name) => chooseStore(name, storeContext).store;
+    const products = catalog.listProducts(list);
+    const storeNames = listStoreNames(list);
+
+    // Met product_id: vaste naam en winkel van dat product. Zonder: naam
+    // matchen op de catalogus van deze lijst. Een product zonder winkel en
+    // geen match krijgen de standaardwinkel.
+    function resolve(item) {
+      const product = item.productId ? byId.get(item.productId) : matchProduct(item.name, products).product;
+      const name = item.productId ? product.name : item.name;
+      const store = (product && product.store) || defaultStore(name, storeNames);
+      return { name, productId: product ? product.id : null, store };
+    }
 
     const open = new Map();
     const completed = new Map();
@@ -201,7 +263,8 @@ function createIntegrationRouter({
 
     // Eén voor één, zodat bij een fout precies te zien is wat al gelukt is.
     for (const item of items) {
-      const text = formatItem(item);
+      const match = resolve(item);
+      const text = formatItem({ ...item, name: match.name });
       const key = productKey(text);
 
       if (open.has(key)) {
@@ -217,19 +280,23 @@ function createIntegrationRouter({
           const meta = parseItemMeta(old.description);
           let store = meta.store;
           if (!store) {
-            store = pickStore(item.name);
+            store = match.store;
             if (store) changes.description = buildDescription(store, meta.note);
           }
           await todo.updateItem(list, old.uid, changes);
           completed.delete(key);
           result.reopened.push(text);
           if (store) result.stores[text] = store;
+          result.matches[text] = { product_id: match.productId, store: store || null };
         } else {
-          const store = pickStore(item.name);
+          const store = match.store;
           await todo.addItem(list, { summary: text, description: store ? buildDescription(store, '') : undefined });
           result.added.push(text);
           if (store) result.stores[text] = store;
+          result.matches[text] = { product_id: match.productId, store: store || null };
         }
+        // Het dashboard koos dit product voor deze receptnaam: als alias onthouden.
+        if (item.productId) catalog.addProductAlias(item.productId, item.name);
         open.set(key, { summary: text });
       } catch (err) {
         log.error(`Integratie-API: "${text}" op ${list} zetten mislukt: ${err.message}`);
