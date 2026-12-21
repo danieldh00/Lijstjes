@@ -1,9 +1,9 @@
 # Overdrachtsdossier: Lijstjes onderbrengen in het dashboard
 
 Status: onderzoek en documentatie. Er is niets gebouwd en niets aan productiecode gewijzigd.
-Peildatum: 21-12-2026. Basis: branch `develop` van deze repo (add-on 0.14.0), plus de open PR's #6 en #7
-(winkel-matching en productcatalogus). Die PR's staan bij het schrijven nog niet op `develop`; waar dit
-dossier ze beschrijft staat dat er expliciet bij ("PR #7").
+Peildatum: 21-12-2026. Basis: branch `develop` van deze repo (add-on 0.14.0), plus PR #6 en #7
+(winkel-matching en productcatalogus). Die zijn op 21-12-2026 naar `develop` gemerged, maar nog niet
+uitgerold naar `master`. Waar dit dossier gedrag uit die PR's beschrijft staat "PR #7" erbij.
 
 Doel: het dashboard (Laravel 13 JSON-API + Vue 3 SPA + PWA, PostgreSQL) moet Lijstjes kunnen vervangen
 met **volledige featurepariteit**. Dit dossier beschrijft wat er is, hoe het zich gedraagt, waar dat in de
