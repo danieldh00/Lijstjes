@@ -407,6 +407,32 @@ function check(omschrijving, fn) {
     server.close();
   }
 
+  // --- Export voor het dashboard ----------------------------------------------
+  console.log('\n== export ==');
+  {
+    const ha = fakeHa();
+    ha.items['todo.boodschappen'].push({ uid: 'u9', summary: 'Melk', status: 'needs_action', description: '\u{1F3EA} Nettorama' });
+    fs.writeFileSync(path.join(process.env.DATA_DIR, 'list-order.json'), JSON.stringify(['todo.boodschappen']));
+    fs.writeFileSync(path.join(process.env.DATA_DIR, 'pairing.json'), JSON.stringify({ token: 'geheim' }));
+    const { server, base } = await startApp({ token: TOKEN, todo: ha.todo });
+    const zonder = await call(base, 'GET', '/v1/export', { token: null });
+    const exp = await call(base, 'GET', '/v1/export');
+    check('export zonder token: 401', () => assert.strictEqual(zonder.status, 401));
+    check('export: lijsten, items en app-gegevens in de vorm van export-lijstjes.js', () => {
+      assert.strictEqual(exp.status, 200);
+      assert.strictEqual(exp.json.meta.soort, 'lijstjes-export');
+      assert.deepStrictEqual(exp.json.ha.lists, [{ entity_id: 'todo.boodschappen', name: 'Boodschappen', open_count: 1 }]);
+      assert.strictEqual(exp.json.ha.items['todo.boodschappen'][0].summary, 'Melk');
+      assert.deepStrictEqual(exp.json.data.listOrder, ['todo.boodschappen']);
+      assert.deepStrictEqual(Object.keys(exp.json.data).sort(), ['itemHistory', 'itemStoreMemory', 'listOrder', 'listSettings', 'stores', 'templates']);
+    });
+    check('export bevat geen geheimen', () => assert.ok(!JSON.stringify(exp.json).includes('geheim')));
+    ha.down = true;
+    const down = await call(base, 'GET', '/v1/export');
+    check('export bij HA onbereikbaar: 502 ha_error', () => assert.deepStrictEqual([down.status, down.json], [502, { error: 'ha_error' }]));
+    server.close();
+  }
+
   console.log(fouten ? `\n${fouten} controle(s) mislukt` : '\nalle controles geslaagd');
   process.exit(fouten ? 1 : 0);
 })().catch((err) => {

@@ -254,6 +254,13 @@ receptnaam (`product_id`), dan komt die naam er als alias bij.
   staat ook in de `ETag`-header; stuur die mee als `If-None-Match` en je
   krijgt `304` zolang er niets veranderd is.
 
+- `GET /api/integration/v1/export`: alle gegevens in één keer (lijsten en
+  items uit Home Assistant, winkels, sjablonen, instellingen, volgorde,
+  productcatalogus en geschiedenis), alleen lezen. Bedoeld voor de eenmalige
+  overstap naar het dashboard; geheimen (koppel-token, sessiesleutel,
+  pushsleutels) zitten er niet in. `502 ha_error` als Home Assistant niet
+  antwoordt.
+
 **Welk product en welke winkel krijgt een item?**
 
 - Met `product_id`: de vaste naam en de winkel van dat product. Een
