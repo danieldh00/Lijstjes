@@ -3,7 +3,7 @@
 // gemockt (window.fetch), dus er is geen backend en geen Home Assistant nodig.
 //
 //   node test/run.js            alles
-//   node test/run.js mealie     alleen tests met "mealie" in de naam
+//   node test/run.js integration  alleen tests met "integration" in de naam
 const { spawn } = require('child_process');
 const http = require('http');
 const fs = require('fs');

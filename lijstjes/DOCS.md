@@ -49,27 +49,6 @@ enige bron van waarheid.
   HA-equivalent, maar de volgorde wordt wel bewaard op de add-on (niet per
   toestel) zodat 'm op al je gekoppelde toestellen hetzelfde is.
 
-## Maaltijden uit Mealie op je boodschappenlijst
-
-Zet **Maaltijden** aan via het ⚙-icoontje op een lijstje. Je Mealie-weekmenu
-van de komende week komt dan in de "Snel toevoegen"-rij te staan, achter je
-sjablonen — die doen tenslotte hetzelfde. Daaronder staat een zoekveld over
-al je recepten. Eén tik op een maaltijd zet alle ingrediënten op de lijst, als
-"Gehakt (500 g)" en "Uien (2 stuks)" — product vooraan, hoeveelheid erachter.
-
-Dit werkt via **Home Assistant's eigen Mealie-integratie**, niet via een
-aparte koppeling: de app hoeft je Mealie-adres en -token dus niet te kennen.
-Die integratie moet je wel één keer toevoegen:
-
-1. In Mealie: je profiel → **Manage API Tokens** → maak een token aan.
-2. In Home Assistant: **Instellingen → Apparaten & diensten → Integratie
-   toevoegen → Mealie**, vul het adres van je Mealie-server in plus dat token.
-
-Staat die integratie er nog niet, dan zegt de app dat gewoon in plaats van te
-mislukken. Het ophalen van het weekmenu en de ingrediënten vraagt verbinding —
-dat doe je thuis bij het samenstellen van je lijst. De items die eruit komen
-staan daarna, net als alle andere, gewoon offline op je lijst.
-
 ## Sjablonen en winkels aanzetten per lijstje
 
 Niet elk lijstje heeft hier iets aan — bij Klussen wil je geen "Snel
@@ -208,7 +187,7 @@ het ingress-paneel). Je browser vraagt daarna eenmalig om toestemming.
 
 Een andere toepassing van jezelf (bijvoorbeeld een receptenbibliotheek met
 een knop "Naar lijstje") kan via een kleine API items op een lijstje zetten.
-De add-on past daarbij dezelfde notatie toe als de Mealie-functie
+De add-on past daarbij dezelfde notatie toe als elders in de app
 ("Varkensschouder (2,4 kg)"), zet de onthouden winkel erbij en voegt een
 product dat al open op de lijst staat niet nogmaals toe. Standaard staat de
 API **uit**.
@@ -239,7 +218,11 @@ nieuw token invullen maakt het oude meteen ongeldig.
   }
   ```
 
-  Antwoord: `{ "list": …, "added": [...], "reopened": [...], "skipped": [{ "name": …, "existing": … }] }`.
+  Per item mag ook `"product_id"` mee (zie hieronder).
+
+  Antwoord: `{ "list": …, "added": [...], "reopened": [...], "skipped": [{ "name": …, "existing": … }], "stores": { "<item>": "<winkel>" }, "matches": { "<item>": { "product_id", "store" } } }`.
+  `stores` noemt per toegevoegd of heropend item de winkel die erbij is
+  gezet (items zonder winkel staan er niet in); `matches` ook het product.
   Staat het product al open op de lijst, dan komt het in `skipped`; staat het
   afgevinkt op de lijst, dan wordt het met de nieuwe hoeveelheid teruggezet
   (`reopened`). Met een header `Idempotency-Key` geeft hetzelfde verzoek
@@ -248,6 +231,56 @@ nieuw token invullen maakt het oude meteen ongeldig.
   token, `429` bij meer dan 30 verzoeken per minuut, `502` als Home
   Assistant niet bereikbaar is (wat al wel was toegevoegd staat dan in
   `added`).
+
+**Productcatalogus.** Lijstjes houdt per lijst een catalogus van producten
+bij: elke keer dat je in de app een winkel bij een item kiest, komt dat
+product erin (of krijgt het bestaande product de nieuwe winkel). Een product
+heeft een vaste `id`, een vaste `name` zonder hoeveelheid ("Wortel 3" wordt
+"Wortel"), `aliases` (andere namen voor hetzelfde product), een `store` en
+een `pack` (koopeenheid, bv. `{ "quantity": 1, "unit": "fles" }`, of `null`).
+Aliassen groeien vanzelf: typ je in de app een variant van een bestaand
+product ("kwark?" naast "Kwark"), of kiest het dashboard een product voor een
+receptnaam (`product_id`), dan komt die naam er als alias bij.
+
+- `GET /api/integration/v1/products` (optioneel `?list=todo.boodschappen`):
+
+  ```json
+  { "version": "3f9c0a1b2d4e5f60",
+    "products": [ { "id": "…", "name": "Kastanjechampignons", "aliases": ["Paddenstoelen"],
+                    "store": "Nettorama", "pack": null, "list": "todo.boodschappen" } ] }
+  ```
+
+  Maximaal 5000 producten (anders ook `"truncated": true`). De `version`
+  staat ook in de `ETag`-header; stuur die mee als `If-None-Match` en je
+  krijgt `304` zolang er niets veranderd is.
+
+- `GET /api/integration/v1/export`: alle gegevens in één keer (lijsten en
+  items uit Home Assistant, winkels, sjablonen, instellingen, volgorde,
+  productcatalogus en geschiedenis), alleen lezen. Bedoeld voor de eenmalige
+  overstap naar het dashboard; geheimen (koppel-token, sessiesleutel,
+  pushsleutels) zitten er niet in. `502 ha_error` als Home Assistant niet
+  antwoordt.
+
+**Welk product en welke winkel krijgt een item?**
+
+- Met `product_id`: de vaste naam en de winkel van dat product. Een
+  onbekend `product_id` geeft `400`.
+- Zonder: de add-on zoekt de naam op in de catalogus van die lijst. Bij het
+  vergelijken tellen hoofdletters, accenten, hoeveelheden en bijvoeglijke
+  woorden ("verse", "stevige droge", "koude", "fijne") niet mee, en
+  enkelvoud is gelijk aan meervoud. Volgorde: exacte naam, exacte alias, en
+  dan het kernwoord ("Kastanjechampignons" vindt "Champignons"; "Rode
+  wijnazijn" vindt "Rode wijn" niet). Vindt een stap meer dan één product,
+  dan is er geen match.
+- De winkel van een gevonden product wint altijd. Geen product (of een
+  product zonder winkel): kip en ander gevogelte naar **Saleh**, ander
+  vlees en vleeswaren naar de **Slager**, al het andere naar **Nettorama**.
+  Dat werkt alleen als die winkel op die lijst bestaat (hoofdletters maken
+  niet uit); anders blijft de omschrijving leeg.
+- Een heropend item houdt de winkel die het al had.
+
+Het antwoord van `POST /items` heeft per toegevoegd of heropend item ook
+`matches: { "<tekst op lijst>": { "product_id": "…" | null, "store": "…" | null } }`.
 
 > **Let op:** wie het token heeft, kan op al je to-do-lijsten schrijven.
 > Poort 3100 hoort alleen op je thuisnetwerk bereikbaar te zijn. Maak je de

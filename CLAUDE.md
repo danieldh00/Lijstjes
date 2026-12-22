@@ -33,8 +33,7 @@ Repo `danieldh00/Lijstjes`.
 
 - **Home Assistant is de enige bron van waarheid.** Geen eigen database, geen
   eigen accounts. Nieuwe koppelingen lopen via HA, niet rechtstreeks naar een
-  andere dienst (zo praat de Mealie-functie met HA's `mealie.*`-services en
-  niet met Mealie zelf).
+  andere dienst.
 - **Local-first.** Alles staat in `localStorage` (`snapshot` + `outbox`) en
   werkt offline; elke mutatie heeft een `clientMutationId` voor idempotente
   verwerking. Nieuwe acties horen via de outbox te lopen zodat ze offline
@@ -54,15 +53,16 @@ lijstjes/backend/src/
   ha/client.js              REST-wrapper      ha/todo.js    items
   ha/lists.js               lijst aanmaken/verwijderen/hernoemen
   ha/websocket.js           korte WS-sessie (alleen voor hernoemen)
-  ha/mealie.js              weekmenu/recepten + ingrediëntnotatie
   format.js                 gedeelde notatie: formatQuantity ("2,4"), "Naam (hoeveelheid)"
   itemMeta.js               STORE_PREFIX/parseItemMeta/buildDescription (kopie van app.js) + productKey
+  productMatch.js           matcher (naam → alias → kernwoord) + standaardwinkels (DEFAULT_STORES: Saleh/Slager/Nettorama)
   ha/snapshot.js            volledige inhoud in één keer
   watcher.js                WS state_changed (near-instant) + 20s-poll-vangnet → pushmeldingen
-  templates.js stores.js itemStoreMemory.js itemHistory.js
+  itemStoreMemory.js        productcatalogus (id, name, aliases, store, pack); app ziet oud formaat
+  templates.js stores.js itemHistory.js
     listSettings.js listOrder.js                                  → JSON in /data
   routes/                   auth content sync push templates stores
-                            item-stores item-history listSettings listOrder mealie
+                            item-stores item-history listSettings listOrder
                             integration (Bearer-token-API, los van sessies; optie integration_token)
   test/                     node --test (auth/session, rate limiter, ingress-IP, sync-validatie)
 lijstjes/frontend/
@@ -101,8 +101,8 @@ lijstjes/frontend/
    een mislukte sync mét wachtende wijzigingen. Nooit "Synchroniseren…".
 9. **HA-serviceresponses zijn `asdict()`** → snake_case veldnamen, niet de
    JSON-aliassen uit de bibliotheek.
-10. **Per-lijst-instellingen** (`templatesEnabled`, `storesEnabled`,
-    `mealsEnabled`) staan standaard uit; sjablonen/winkels hebben een
+10. **Per-lijst-instellingen** (`templatesEnabled`, `storesEnabled`)
+    staan standaard uit; sjablonen/winkels hebben een
     auto-detect-fallback voor bestaand gebruik.
 11. **`X-Ingress-Path` alleen vertrouwen mét een IP-check.** De header zelf is
     door elke client op poort 3100 na te bootsen; `middleware.js` vertrouwt
@@ -110,17 +110,16 @@ lijstjes/frontend/
     (`172.30.32.2`) is. Die twee losstaan is precies hoe pairing volledig
     was te omzeilen — raak ze niet los van elkaar.
 12. **Winkel-suggestie matcht exact op genormaliseerde naam** (trim +
-    lowercase), niet fuzzy. Bewust: Mealie-ingrediënten hebben een
+    lowercase), niet fuzzy. Bewust: ingrediënten (integratie-API) hebben een
     hoeveelheid in de naam ("Gehakt (500 g)") en zouden toch nooit matchen,
     dus die krijgen geen suggestie — alleen het handmatige toevoegformulier
     en sjablonen (`suggestStoreForItem` in app.js).
-13. **`POST /api/list-settings` moet alle drie de velden doorgeven** —
-    `templatesEnabled`, `storesEnabled` én `mealsEnabled`. Het is een
+13. **`POST /api/list-settings` moet beide velden doorgeven** —
+    `templatesEnabled` én `storesEnabled`. Het is een
     *vervangende* schrijfactie (`setSettings` in `listSettings.js`), geen
     partial update: een veld weglaten (in de route-handler óf in de
     `api.setListSettings(...)`-aanroep in app.js) zet het stilletjes op
-    `false`, ook als het al aanstond. Precies zo verdween "Maaltijden" na
-    elke instellingen-opslag.
+    `false`, ook als het al aanstond.
 14. **`sync.js`'s `flush()` moet de wachtrij ná elke await herchecken.**
     Een `api.content()`-aanroep die start terwijl de wachtrij leeg is, kan
     onderweg zijn terwijl er lokaal alsnog iets gewijzigd wordt (een
@@ -174,6 +173,22 @@ lijstjes/frontend/
     cloudflared-container, dus de rate limiter (30/min per IP) is dan één
     gedeelde emmer.
 
+20. **Het winkel-geheugen onthoudt de naam zoals getypt of bewerkt**, mét
+    hoeveelheid: "wortel 3", "kastanjechampignons (150 g)" (zie
+    `rememberItemStore` in app.js bij toevoegen én bewerken). Exact
+    vergelijken met een receptnaam mist daardoor bijna altijd; de
+    integratie-API gebruikt daarom de catalogus (`itemStoreMemory.js`, vaste
+    naam zonder hoeveelheid + aliassen) en `matchProduct` (productMatch.js),
+    niet een exacte lookup. De standaardwinkels (`DEFAULT_STORES`) worden
+    alleen toegepast als die winkel op de lijst bestaat.
+21. **`item-store-memory.json` is de productcatalogus.** Oude regels
+    (`entity_id`/`itemKey`/`store`) worden bij het lezen omgezet (id, name,
+    aliases, pack) en getypte varianten samengevoegd; dat bestand wordt dan
+    herschreven. `listItemStores()` geeft de app nog het oude formaat (één
+    regel per naam én alias) — houd dat zo, de frontend matcht exact op
+    `itemKey`. Het dashboard matcht met dezelfde regels als
+    `matchProduct`; wijzig je die, meld het daar.
+
 ## Werkwijze per wijziging
 
 1. Code aanpassen; `node --check` (frontend-ES-modules eerst naar `.mjs`
@@ -186,13 +201,3 @@ lijstjes/frontend/
 5. Alleen bij een release (PR `develop` → `master`): versie bumpen in
    `lijstjes/config.yaml` — zie Branchmodel hierboven voor de valkuil met de
    live `installed_version`.
-
-## Open punt
-
-De **Mealie-integratie staat inmiddels in HA geconfigureerd** (`state:
-"loaded"`) — de eerdere aanname dat de `mealie.*`-services nog niet bestaan
-klopt dus niet meer. De Mealie-code is nog steeds alleen tegen nagebootste
-responses getest, niet tegen de echte integratie; controleer bij het
-volgende Mealie-gerelateerde issue eerst de add-on-log
-(`ha_get_logs(source="supervisor", slug="648ff278_lijstjes")`) op een
-`mealie.*`-foutmelding voordat je een nieuwe bug aanneemt.

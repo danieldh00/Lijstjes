@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.15.0
+
+- **Export voor het dashboard.** `GET /api/integration/v1/export` geeft alle
+  gegevens van de app in één keer (alleen lezen, zonder geheimen), zodat het
+  dashboard de overstap zelf kan doen en niemand een script op de server
+  hoeft te draaien.
+- **Productcatalogus voor de integratie-API.** Het winkel-geheugen is nu
+  een catalogus van producten met een vaste naam, aliassen, winkel en
+  koopeenheid. Andere toepassingen (het receptendashboard) lezen die via
+  `GET /api/integration/v1/products` (met ETag, dus goedkoop te pollen) en
+  kunnen per item een `product_id` meesturen. Getypte varianten van
+  hetzelfde product ("Kwark?" en "Kwark") worden één product; de app zelf
+  werkt verder precies als voorheen.
+- **Recepten-items krijgen nu hun winkel.** Ingrediënten uit een recept
+  kregen zelden hun winkel, omdat de receptnaam bijna nooit precies gelijk
+  was aan de onthouden naam ("Kastanjechampignons" tegenover
+  "Kastanjechampignons (150 g)", "Verse tijm" tegenover "Tijm"). De
+  add-on vergelijkt nu zonder hoofdletters, accenten, hoeveelheden en
+  bijvoeglijke woorden, met enkelvoud gelijk aan meervoud en daarna op het
+  kernwoord. Geen product gevonden: kip en gevogelte naar **Saleh**, ander
+  vlees naar de **Slager**, de rest naar **Nettorama** (als die winkels op
+  de lijst bestaan). Het antwoord noemt per item het product en de winkel
+  (nieuwe velden `matches` en `stores`).
+- **Verwijderd: de Mealie-functie** ("Maaltijden" per lijstje, weekmenu en
+  receptzoeker, `/api/mealie/*`). De instelling "Maaltijden" verdwijnt uit
+  het ⚙-menu van een lijstje; een eerder opgeslagen waarde wordt genegeerd.
+  De integratie-API (`/api/integration/v1`) blijft ingrediënten in dezelfde
+  notatie op de lijst zetten.
+
 ## 0.14.0
 
 - **Nieuw: integratie-API voor andere toepassingen.** Een eigen toepassing
