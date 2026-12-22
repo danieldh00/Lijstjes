@@ -119,6 +119,7 @@ function createIntegrationRouter({
   // Productcatalogus (itemStoreMemory.js) en de winkels van een lijst (stores.js).
   catalog = require('../itemStoreMemory'),
   listStoreNames = (list) => require('../stores').listStores(list).map((s) => s.name),
+  exportData = require('../exportData'),
   rateLimit = { windowMs: 60 * 1000, max: 30 },
   log = console,
 } = {}) {
@@ -158,6 +159,18 @@ function createIntegrationRouter({
       res.json(lists.map((l) => ({ entity_id: l.entity_id, name: l.name, open_count: l.count })));
     } catch (err) {
       log.error(`Integratie-API: lijsten ophalen mislukt: ${err.message}`);
+      res.status(502).json({ error: 'ha_error' });
+    }
+  });
+
+  // Alle gegevens in één keer (lijsten, items, winkels, sjablonen, instellingen,
+  // volgorde, productcatalogus, geschiedenis), voor de eenmalige overstap naar
+  // het dashboard. Alleen lezen.
+  router.get('/v1/export', async (req, res) => {
+    try {
+      res.json(await exportData.buildExport({ todo }));
+    } catch (err) {
+      log.error(`Integratie-API: export mislukt: ${err.message}`);
       res.status(502).json({ error: 'ha_error' });
     }
   });

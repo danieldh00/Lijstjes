@@ -2,6 +2,10 @@
 
 ## Volgende versie
 
+- **Export voor het dashboard.** `GET /api/integration/v1/export` geeft alle
+  gegevens van de app in één keer (alleen lezen, zonder geheimen), zodat het
+  dashboard de overstap zelf kan doen en niemand een script op de server
+  hoeft te draaien.
 - **Productcatalogus voor de integratie-API.** Het winkel-geheugen is nu
   een catalogus van producten met een vaste naam, aliassen, winkel en
   koopeenheid. Andere toepassingen (het receptendashboard) lezen die via
