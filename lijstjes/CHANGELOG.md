@@ -1,6 +1,6 @@
 # Changelog
 
-## Volgende versie
+## 0.15.0
 
 - **Export voor het dashboard.** `GET /api/integration/v1/export` geeft alle
   gegevens van de app in één keer (alleen lezen, zonder geheimen), zodat het
